@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Red Ball Drop - Legendary Edition</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; background: #0f172a; color: #fff; font-family: Arial, sans-serif; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+    /* HUD */
+    #hud { position: fixed; top: 8px; left: 8px; right: 8px; display: none; justify-content: space-between; align-items: center; z-index: 10; pointer-events: none; }
+    .hud-box { background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255,255,255,0.2); padding: 5px 10px; border-radius: 12px; font-size: 13px; font-weight: bold; display: flex; gap: 8px; align-items: center; }
+    .hud-btn { pointer-events: auto; background: #1e293b; border: 1px solid #475569; color: #fff; border-radius: 10px; padding: 6px 10px; font-size: 14px; font-weight: bold; }
+
+    /* Screens / Modals */
+    .overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
+    .card { width: 100%; max-width: 400px; max-height: 88vh; overflow-y: auto; background: #1e293b; border: 2px solid #334155; border-radius: 18px; padding: 18px; text-align: center; }
+    h1 { font-size: 28px; color: #f87171; margin-bottom: 8px; }
+    .btn { width: 100%; padding: 12px; margin-top: 10px; border: none; border-radius: 12px; font-size: 16px; font-weight: bold; color: #fff; background: #ef4444; cursor: pointer; }
+    .btn-blue { background: #2563eb; }
+    .btn-gold { background: #d97706; }
+    .btn-green { background: #16a34a; }
+    .btn-gray { background: #475569; }
+
+    /* Shop */
+    .tabs { display: flex; gap: 4px; margin: 10px 0; }
+    .tab { flex: 1; padding: 7px 4px; border-radius: 10px; border: none; background: #334155; color: #fff; font-weight: bold; font-size: 11px; }
+    .tab.active { background: #eab308; color: #0f172a; }
+    .shop-list { display: flex; flex-direction: column; gap: 8px; max-height: 52vh; overflow-y: auto; text-align: left; }
+    .shop-item { display: flex; align-items: center; justify-content: space-between; background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 8px 10px; gap: 8px; }
+    .shop-item.vip { border-color: #facc15; background: linear-gradient(90deg, #0f172a, #1e1b4b); }
+    .shop-info { display: flex; align-items: center; gap: 8px; }
+    .swatch { width: 28px; height: 18px; border-radius: 6px; border: 1px solid #fff; flex-shrink: 0; }
+    .buy-btn { border: none; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: bold; flex-shrink: 0; }
+    .combo-card { background: linear-gradient(135deg, #312e81, #0f172a); border: 2px solid #facc15; border-radius: 12px; padding: 10px; text-align: left; }
+    .combo-title { font-size: 14px; font-weight: bold; color: #fde047; }
+    .combo-desc { font-size: 12px; color: #cbd5e1; margin: 4px 0 8px; }
+  </style>
+</head>
+<body>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- In-Game HUD -->
+  <div id="hud">
+    <div class="hud-box">
+      <span id="hudLevel">Lv 1</span>
+      <span id="hudScore">0/10</span>
+    </div>
+    <div class="hud-box">
+      <span id="hudCoins">🪙 0</span>
+      <span id="hudDiamonds">💎 0</span>
+      <span id="hudLives">❤️❤️❤️</span>
+    </div>
+    <button class="hud-btn" id="pauseBtn">⏸</button>
+  </div>
+
+  <!-- Start Screen -->
+  <div class="overlay" id="startScreen">
+    <div class="card">
+      <h1>🔴 Red Ball Drop</h1>
+      <p style="font-size:13px;color:#cbd5e1;margin-bottom:12px;">Legendary Edition · 1000 Levels · 50 Baskets · 50 Balls</p>
+      <div style="display:flex;justify-content:center;gap:14px;margin-bottom:10px;font-weight:bold;">
+        <span id="menuCoins">🪙 0</span>
+        <span id="menuDiamonds">💎 0</span>
+        <span id="menuLevel">Lv 1</span>
+      </div>
+      <button class="btn" id="playBtn">▶ Play Game</button>
+      <button class="btn btn-gold" id="openShopBtn">🛒 Shop (Baskets, Balls & Combos)</button>
+      <button class="btn btn-blue" id="openSettingsBtn">⚙️ Settings</button>
+    </div>
+  </div>
+
+  <!-- Shop Modal -->
+  <div class="overlay" id="shopScreen" style="display:none;">
+    <div class="card">
+      <h2 style="margin-bottom:6px;">🛒 Shop & Combos</h2>
+      <div style="display:flex;justify-content:center;gap:14px;font-size:14px;font-weight:bold;margin-bottom:6px;">
+        <span id="shopCoins">🪙 0</span>
+        <span id="shopDiamonds">💎 0</span>
+      </div>
+      <div class="tabs">
+        <button class="tab active" id="tabCombos">Combos</button>
+        <button class="tab" id="tabCoins">15 Coin</button>
+        <button class="tab" id="tabDiamonds">35 VIP</button>
+        <button class="tab" id="tabBalls">50 Balls</button>
+      </div>
+      <div class="shop-list" id="shopList"></div>
+      <button class="btn btn-gray" id="closeShopBtn">Close</button>
+    </div>
+  </div>
+
+  <!-- Demo Payment Popup -->
+  <div class="overlay" id="payScreen" style="display:none;">
+    <div class="card">
+      <h2 style="color:#4ade80;margin-bottom:6px;">🎁 Combo Offer (Demo)</h2>
+      <p id="payTitle" style="font-weight:bold;margin-bottom:6px;"></p>
+      <p id="payPrice" style="font-size:26px;color:#fde047;font-weight:bold;margin-bottom:8px;"></p>
+      <p style="font-size:12px;color:#94a3b8;margin-bottom:12px;">Demo Mode: Real money deduct aagathu. Confirm click pannaa indha 3 baskets & bonus udane unlock aagum!</p>
+      <button class="btn btn-green" id="confirmPayBtn">✅ Confirm & Unlock</button>
+      <button class="btn btn-gray" id="cancelPayBtn">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="overlay" id="settingsScreen" style="display:none;">
+    <div class="card">
+      <h2 style="margin-bottom:12px;">⚙️ Settings</h2>
+      <button class="btn btn-blue" id="toggleSoundBtn">🔊 Sound: ON</button>
+      <button class="btn btn-blue" id="toggleMusicBtn">🎵 Music: ON</button>
+      <button class="btn btn-gray" id="closeSettingsBtn">Back</button>
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div class="overlay" id="pauseScreen" style="display:none;">
+    <div class="card">
+      <h2 style="margin-bottom:12px;">⏸ Paused</h2>
+      <button class="btn btn-green" id="resumeBtn">▶ Resume</button>
+      <button class="btn btn-gray" id="homeBtn">🏠 Main Menu</button>
+    </div>
+  </div>
+
+  <!-- Game Over / Level Clear Modal -->
+  <div class="overlay" id="msgScreen" style="display:none;">
+    <div class="card">
+      <h2 id="msgTitle" style="margin-bottom:8px;"></h2>
+      <p id="msgText" style="font-size:14px;color:#cbd5e1;margin-bottom:12px;"></p>
+      <button class="btn" id="msgBtn">Continue</button>
+      <button class="btn btn-gray" id="msgHomeBtn">🏠 Menu</button>
+    </div>
+  </div>
+
+<script>
+(function() {
+  var canvas = document.getElementById('gameCanvas');
+  var ctx = canvas.getContext('2d');
+  function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // === SAVE DATA ===
+  var level = parseInt(localStorage.getItem('rbd_level') || '1', 10);
+  var coins = parseInt(localStorage.getItem('rbd_coins') || '50', 10);
+  var diamonds = parseInt(localStorage.getItem('rbd_diamonds') || '5', 10);
+  var ownedBaskets = JSON.parse(localStorage.getItem('rbd_owned') || '["classic"]');
+  var equippedBasket = localStorage.getItem('rbd_equip') || 'classic';
+  var ownedBalls = JSON.parse(localStorage.getItem('rbd_owned_balls') || '["red"]');
+  var equippedBall = localStorage.getItem('rbd_equip_ball') || 'red';
+  var soundOn = localStorage.getItem('rbd_sound') !== '0';
+  var musicOn = localStorage.getItem('rbd_music') !== '0';
+
+  function saveAll() {
+    localStorage.setItem('rbd_level', level);
+    localStorage.setItem('rbd_coins', coins);
+    localStorage.setItem('rbd_diamonds', diamonds);
+    localStorage.setItem('rbd_owned', JSON.stringify(ownedBaskets));
+    localStorage.setItem('rbd_equip', equippedBasket);
+    localStorage.setItem('rbd_owned_balls', JSON.stringify(ownedBalls));
+    localStorage.setItem('rbd_equip_ball', equippedBall);
+    localStorage.setItem('rbd_sound', soundOn ? '1' : '0');
+    localStorage.setItem('rbd_music', musicOn ? '1' : '0');
+    updateTopUI();
+  }
+
+  // === 50 BASKETS (15 COIN + 35 DIAMOND) ===
+  var BASKETS = [
+    { id: 'classic', name: 'Classic Red', color: '#ef4444', costType: 'coin', cost: 0, widthBonus: 0, vip: false, emoji: '🧺' },
+    { id: 'wood', name: 'Oak Wood 🪵', color: '#92400e', costType: 'coin', cost: 100, widthBonus: 8, vip: false, emoji: '🪵' },
+    { id: 'bronze', name: 'Bronze Shield 🛡️', color: '#b45309', costType: 'coin', cost: 180, widthBonus: 12, vip: false, emoji: '🛡️' },
+    { id: 'leaf', name: 'Forest Leaf 🍃', color: '#16a34a', costType: 'coin', cost: 250, widthBonus: 15, vip: false, emoji: '🍃' },
+    { id: 'ocean', name: 'Ocean Wave 🌊', color: '#0284c7', costType: 'coin', cost: 320, widthBonus: 18, vip: false, emoji: '🌊' },
+    { id: 'ruby', name: 'Ruby Flame ❤️', color: '#dc2626', costType: 'coin', cost: 400, widthBonus: 20, vip: false, emoji: '❤️' },
+    { id: 'emerald', name: 'Emerald Gem 💚', color: '#059669', costType: 'coin', cost: 480, widthBonus: 22, vip: false, emoji: '💚' },
+    { id: 'ice', name: 'Ice Crystal ❄️', color: '#7dd3fc', costType: 'coin', cost: 550, widthBonus: 25, vip: false, emoji: '❄️' },
+    { id: 'sapphire', name: 'Sapphire Sky 💙', color: '#2563eb', costType: 'coin', cost: 650, widthBonus: 28, vip: false, emoji: '💙' },
+    { id: 'amethyst', name: 'Amethyst Glow 💜', color: '#7c3aed', costType: 'coin', cost: 750, widthBonus: 30, vip: false, emoji: '💜' },
+    { id: 'shadow', name: 'Shadow Ninja 🥷', color: '#475569', costType: 'coin', cost: 900, widthBonus: 34, vip: false, emoji: '🥷' },
+    { id: 'thunder', name: 'Thunder Bolt ⚡', color: '#fde047', costType: 'coin', cost: 1100, widthBonus: 38, vip: false, emoji: '⚡' },
+    { id: 'lava', name: 'Volcano Lava 🌋', color: '#ea580c', costType: 'coin', cost: 1350, widthBonus: 42, vip: false, emoji: '🌋' },
+    { id: 'tiger', name: 'Tiger Claw 🐯', color: '#d97706', costType: 'coin', cost: 1600, widthBonus: 45, vip: false, emoji: '🐯' },
+    { id: 'rocket', name: 'Star Rocket 🚀', color: '#e11d48', costType: 'coin', cost: 2000, widthBonus: 48, vip: false, emoji: '🚀' },
+
+    { id: 'magma', name: 'Magma Core ☄️', color: '#f97316', costType: 'diamond', cost: 10, widthBonus: 50, vip: true, emoji: '☄️' },
+    { id: 'cyber', name: 'Neon Cyber 🤖', color: '#06b6d4', costType: 'diamond', cost: 15, widthBonus: 52, vip: true, emoji: '🤖' },
+    { id: 'shark', name: 'Shark Bite 🦈', color: '#334155', costType: 'diamond', cost: 20, widthBonus: 54, vip: true, emoji: '🦈' },
+    { id: 'eagle', name: 'Golden Eagle 🦅', color: '#ca8a04', costType: 'diamond', cost: 25, widthBonus: 56, vip: true, emoji: '🦅' },
+    { id: 'meteor', name: 'Meteor Rush 🌠', color: '#f43f5e', costType: 'diamond', cost: 30, widthBonus: 58, vip: true, emoji: '🌠' },
+    { id: 'aurora', name: 'Aurora Borealis 🌌', color: '#2dd4bf', costType: 'diamond', cost: 35, widthBonus: 60, vip: true, emoji: '🌌' },
+    { id: 'plasma', name: 'Plasma Beam ⚛️', color: '#8b5cf6', costType: 'diamond', cost: 40, widthBonus: 62, vip: true, emoji: '⚛️' },
+    { id: 'vortex', name: 'Storm Vortex 🌪️', color: '#64748b', costType: 'diamond', cost: 45, widthBonus: 64, vip: true, emoji: '🌪️' },
+    { id: 'comet', name: 'Frost Comet ❄️', color: '#38bdf8', costType: 'diamond', cost: 50, widthBonus: 66, vip: true, emoji: '❄️' },
+    { id: 'phoenix', name: 'Phoenix Wing 🔥', color: '#fb923c', costType: 'diamond', cost: 60, widthBonus: 68, vip: true, emoji: '🔥' },
+    { id: 'titan', name: 'Titan Armor 🦾', color: '#94a3b8', costType: 'diamond', cost: 70, widthBonus: 70, vip: true, emoji: '🦾' },
+    { id: 'ufo', name: 'Alien UFO 🛸', color: '#4ade80', costType: 'diamond', cost: 80, widthBonus: 72, vip: true, emoji: '🛸' },
+    { id: 'kracken', name: 'Kraken King 🐙', color: '#4f46e5', costType: 'diamond', cost: 90, widthBonus: 74, vip: true, emoji: '🐙' },
+    { id: 'samurai', name: 'Gold Samurai ⚔️', color: '#f59e0b', costType: 'diamond', cost: 100, widthBonus: 76, vip: true, emoji: '⚔️' },
+    { id: 'hydra', name: 'Hydra Venom 🐍', color: '#10b981', costType: 'diamond', cost: 110, widthBonus: 78, vip: true, emoji: '🐍' },
+    { id: 'nova', name: 'Supernova ✨', color: '#fbbf24', costType: 'diamond', cost: 120, widthBonus: 80, vip: true, emoji: '✨' },
+    { id: 'blackhole', name: 'Black Hole 🌌', color: '#a855f7', costType: 'diamond', cost: 130, widthBonus: 82, vip: true, emoji: '🌌' },
+    { id: 'zenith', name: 'Zenith Pulse 💫', color: '#ec4899', costType: 'diamond', cost: 145, widthBonus: 84, vip: true, emoji: '💫' },
+    { id: 'eclipse', name: 'Solar Eclipse 🌑', color: '#1e1b4b', costType: 'diamond', cost: 160, widthBonus: 86, vip: true, emoji: '🌑' },
+    { id: 'cosmic', name: 'Cosmic Core 🪐', color: '#6366f1', costType: 'diamond', cost: 175, widthBonus: 88, vip: true, emoji: '🪐' },
+    { id: 'legendarycup', name: 'Legendary Cup 🏆', color: '#facc15', costType: 'diamond', cost: 190, widthBonus: 90, vip: true, emoji: '🏆' },
+    { id: 'valkyrie', name: 'Valkyrie Wing 🪽', color: '#f8fafc', costType: 'diamond', cost: 205, widthBonus: 92, vip: true, emoji: '🪽' },
+    { id: 'cybermech', name: 'Cyber Mech 🤖', color: '#0ea5e9', costType: 'diamond', cost: 220, widthBonus: 95, vip: true, emoji: '🤖' },
+    { id: 'dragonlord', name: 'Dragon Lord 🐉', color: '#dc2626', costType: 'diamond', cost: 240, widthBonus: 98, vip: true, emoji: '🐉' },
+    { id: 'godmode', name: 'God Mode 👑', color: 'rainbow', costType: 'diamond', cost: 260, widthBonus: 102, vip: true, emoji: '👑' },
+    { id: 'chronos', name: 'Time Chronos ⏳', color: '#14b8a6', costType: 'diamond', cost: 280, widthBonus: 105, vip: true, emoji: '⏳' },
+    { id: 'astral', name: 'Astral Knight 🌠', color: '#818cf8', costType: 'diamond', cost: 300, widthBonus: 108, vip: true, emoji: '🌠' },
+    { id: 'hyperion', name: 'Hyperion Sun ☀️', color: '#f59e0b', costType: 'diamond', cost: 325, widthBonus: 110, vip: true, emoji: '☀️' },
+    { id: 'omega', name: 'Omega Core 💠', color: '#38bdf8', costType: 'diamond', cost: 350, widthBonus: 113, vip: true, emoji: '💠' },
+    { id: 'celestial', name: 'Celestial Star 🌟', color: 'rainbow', costType: 'diamond', cost: 380, widthBonus: 116, vip: true, emoji: '🌟' },
+    { id: 'nebula', name: 'Nebula Queen 🔮', color: '#c026d3', costType: 'diamond', cost: 420, widthBonus: 119, vip: true, emoji: '🔮' },
+    { id: 'galaxy', name: 'Galaxy Emperor 🌌', color: '#4c1d95', costType: 'diamond', cost: 460, widthBonus: 122, vip: true, emoji: '🌌' },
+    { id: 'quantum', name: 'Quantum Flash ⚡', color: '#22d3ee', costType: 'diamond', cost: 500, widthBonus: 125, vip: true, emoji: '⚡' },
+    { id: 'eternity', name: 'Eternity Flame 🔥', color: 'rainbow', costType: 'diamond', cost: 550, widthBonus: 130, vip: true, emoji: '🔥' },
+    { id: 'infinity', name: 'Infinity Sovereign ♾️', color: 'rainbow', costType: 'diamond', cost: 650, widthBonus: 140, vip: true, emoji: '♾️' }
+  ];
+
+  // === 50 BALL SKINS (15 COIN + 35 DIAMOND) ===
+  var BALLS = [
+    { id: 'red', name: 'Classic Red', emoji: '🔴', costType: 'coin', cost: 0, color: '#ef4444' },
+    { id: 'orange', name: 'Fire Orange', emoji: '🟠', costType: 'coin', cost: 50, color: '#f97316' },
+    { id: 'yellow', name: 'Sun Yellow', emoji: '🟡', costType: 'coin', cost: 100, color: '#facc15' },
+    { id: 'green', name: 'Mint Green', emoji: '🟢', costType: 'coin', cost: 150, color: '#22c55e' },
+    { id: 'blue', name: 'Ocean Blue', emoji: '🔵', costType: 'coin', cost: 200, color: '#3b82f6' },
+    { id: 'purple', name: 'Grape Purple', emoji: '🟣', costType: 'coin', cost: 250, color: '#a855f7' },
+    { id: 'soccer', name: 'Football', emoji: '⚽', costType: 'coin', cost: 350, color: '#ffffff' },
+    { id: 'basket', name: 'Basketball', emoji: '🏀', costType: 'coin', cost: 450, color: '#ea580c' },
+    { id: 'tennis', name: 'Tennis Ball', emoji: '🎾', costType: 'coin', cost: 550, color: '#a3e635' },
+    { id: 'volly', name: 'Volleyball', emoji: '🏐', costType: 'coin', cost: 650, color: '#fef08a' },
+    { id: 'base', name: 'Baseball', emoji: '⚾', costType: 'coin', cost: 800, color: '#f8fafc' },
+    { id: 'eight', name: '8-Ball Pool', emoji: '🎱', costType: 'coin', cost: 950, color: '#1e293b' },
+    { id: 'cricket', name: 'Cricket Ball', emoji: '🏏', costType: 'coin', cost: 1100, color: '#dc2626' },
+    { id: 'apple', name: 'Apple Fruit', emoji: '🍎', costType: 'coin', cost: 1300, color: '#ef4444' },
+    { id: 'donut', name: 'Sweet Donut', emoji: '🍩', costType: 'coin', cost: 1500, color: '#f472b6' },
+
+    { id: 'pizza', name: 'Pizza Drop', emoji: '🍕', costType: 'diamond', cost: 5, color: '#fbbf24' },
+    { id: 'burger', name: 'King Burger', emoji: '🍔', costType: 'diamond', cost: 8, color: '#d97706' },
+    { id: 'cookie', name: 'Choco Cookie', emoji: '🍪', costType: 'diamond', cost: 10, color: '#92400e' },
+    { id: 'cherry', name: 'Twin Cherry', emoji: '🍒', costType: 'diamond', cost: 12, color: '#be123c' },
+    { id: 'melon', name: 'Watermelon', emoji: '🍉', costType: 'diamond', cost: 15, color: '#16a34a' },
+    { id: 'star', name: 'Gold Star', emoji: '⭐', costType: 'diamond', cost: 18, color: '#facc15' },
+    { id: 'heart', name: 'Power Heart', emoji: '❤️‍🔥', costType: 'diamond', cost: 20, color: '#f43f5e' },
+    { id: 'moon', name: 'Full Moon', emoji: '🌕', costType: 'diamond', cost: 22, color: '#fef08a' },
+    { id: 'earth', name: 'Planet Earth', emoji: '🌍', costType: 'diamond', cost: 25, color: '#0ea5e9' },
+    { id: 'saturn', name: 'Saturn Ring', emoji: '🪐', costType: 'diamond', cost: 30, color: '#f59e0b' },
+    { id: 'comet', name: 'Ice Comet', emoji: '☄️', costType: 'diamond', cost: 35, color: '#38bdf8' },
+    { id: 'fire', name: 'Flame Ball', emoji: '🔥', costType: 'diamond', cost: 40, color: '#f97316' },
+    { id: 'bolt', name: 'Thunder Orb', emoji: '⚡', costType: 'diamond', cost: 45, color: '#fde047' },
+    { id: 'snow', name: 'Frost Flake', emoji: '❄️', costType: 'diamond', cost: 50, color: '#7dd3fc' },
+    { id: 'gem', name: 'Ruby Gem', emoji: '♦️', costType: 'diamond', cost: 55, color: '#e11d48' },
+    { id: 'crystal', name: 'Magic Orb', emoji: '🔮', costType: 'diamond', cost: 60, color: '#a855f7' },
+    { id: 'disco', name: 'Disco Ball', emoji: '🪩', costType: 'diamond', cost: 70, color: '#cbd5e1' },
+    { id: 'ghost', name: 'Cyber Ghost', emoji: '👻', costType: 'diamond', cost: 75, color: '#e2e8f0' },
+    { id: 'alien', name: 'Alien Head', emoji: '👽', costType: 'diamond', cost: 85, color: '#4ade80' },
+    { id: 'robot', name: 'Mech Core', emoji: '🤖', costType: 'diamond', cost: 95, color: '#06b6d4' },
+    { id: 'ninja', name: 'Shuriken', emoji: '💠', costType: 'diamond', cost: 105, color: '#38bdf8' },
+    { id: 'yin', name: 'Yin Yang', emoji: '☯️', costType: 'diamond', cost: 115, color: '#ffffff' },
+    { id: 'atom', name: 'Plasma Atom', emoji: '⚛️', costType: 'diamond', cost: 125, color: '#818cf8' },
+    { id: 'sun', name: 'Solar Sun', emoji: '☀️', costType: 'diamond', cost: 140, color: '#f59e0b' },
+    { id: 'tornado', name: 'Vortex Orb', emoji: '🌪️', costType: 'diamond', cost: 155, color: '#94a3b8' },
+    { id: 'target', name: 'Bullseye', emoji: '🎯', costType: 'diamond', cost: 170, color: '#ef4444' },
+    { id: 'medal', name: 'Gold Medal', emoji: '🥇', costType: 'diamond', cost: 185, color: '#eab308' },
+    { id: 'trophy', name: 'Legend Cup', emoji: '🏆', costType: 'diamond', cost: 200, color: '#facc15' },
+    { id: 'dragon', name: 'Dragon Pearl', emoji: '🐉', costType: 'diamond', cost: 225, color: '#dc2626' },
+      { id: 'crown', name: 'Royal Crown', emoji: '👑', costType: 'diamond', cost: 250, color: '#facc15' },
+    { id: 'sparkle', name: 'Super Nova', emoji: '🌟', costType: 'diamond', cost: 280, color: '#fde047' },
+    { id: 'rainbow', name: 'Prism Orb', emoji: '🌈', costType: 'diamond', cost: 310, color: '#ec4899' },
+    { id: 'galaxy', name: 'Galaxy Eye', emoji: '🌌', costType: 'diamond', cost: 350, color: '#6366f1' },
+    { id: 'blackhole', name: 'Void Sphere', emoji: '🕳️', costType: 'diamond', cost: 400, color: '#1e1b4b' },
+    { id: 'infinity', name: 'Infinity God', emoji: '♾️', costType: 'diamond', cost: 500, color: '#a855f7' }
+  ];
+
+  // === ₹1 TO ₹5 COMBO OFFERS (DEMO MODE - 3 BASKETS EACH) ===
+  var COMBOS = [
+    { id: 'c1', price: 1, title: 'Starter Trio Pack', desc: 'Oak Wood 🪵 + Bronze Shield 🛡️ + Forest Leaf 🍃 (+100 🪙)', items: ['wood','bronze','leaf'], bonusCoins: 100, bonusDiamonds: 0 },
+    { id: 'c2', price: 2, title: 'Elemental Trio Pack', desc: 'Ice Crystal ❄️ + Thunder Bolt ⚡ + Volcano Lava 🌋 (+200 🪙)', items: ['ice','thunder','lava'], bonusCoins: 200, bonusDiamonds: 5 },
+    { id: 'c3', price: 3, title: 'VIP Fighter Trio', desc: 'Cyber 🤖 + Phoenix Wing 🔥 + Alien UFO 🛸 (+15 💎)', items: ['cyber','phoenix','ufo'], bonusCoins: 300, bonusDiamonds: 15 },
+    { id: 'c4', price: 4, title: 'Mythic Legend Trio', desc: 'Legendary Cup 🏆 + Cyber Mech 🤖 + Dragon Lord 🐉 (+30 💎)', items: ['legendarycup','cybermech','dragonlord'], bonusCoins: 500, bonusDiamonds: 30 },
+    { id: 'c5', price: 5, title: 'God Sovereign Trio', desc: 'God Mode 👑 + Celestial Star 🌟 + Infinity Sovereign ♾️ (+60 💎)', items: ['godmode','celestial','infinity'], bonusCoins: 1000, bonusDiamonds: 60 }
+  ];
+
+  var LEVEL_THEMES = ['#0f172a', '#1e1b4b', '#3b0764', '#450a0a', '#083344', '#064e3b'];
+
+  // === AUDIO ===
+  var audioCtx = null, musicTimer = null;
+  function playTone(freq, dur, vol) {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = freq; g.gain.value = vol || 0.08;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+  function startMusic() {
+    if (!musicOn || musicTimer) return;
+    var notes = [261, 329, 392, 523, 392, 329], i = 0;
+    musicTimer = setInterval(function() {
+      if (musicOn && running && !paused) playTone(notes[i++ % notes.length], 0.14, 0.03);
+    }, 350);
+  }
+  function stopMusic() { if (musicTimer) { clearInterval(musicTimer); musicTimer = null; } }
+
+  // === GAME STATE ===
+  var running = false, paused = false;
+  var lives = 3, score = 0, target = 10;
+  var balls = [], spawnTimer = 0, particles = [];
+  var paddle = { x: 100, w: 90, h: 16 };
+  var combo = 0, comboTimer = 0;
+  var shieldActive = false, magnetActive = false, magnetTimer = 0, slowMoActive = false, slowMoTimer = 0, shakeTimer = 0;
+  var pendingCombo = null, activeTab = 'combos';
+
+  function getBasket() {
+    for (var i = 0; i < BASKETS.length; i++) if (BASKETS[i].id === equippedBasket) return BASKETS[i];
+    return BASKETS[0];
+  }
+  function getBall() {
+    for (var i = 0; i < BALLS.length; i++) if (BALLS[i].id === equippedBall) return BALLS[i];
+    return BALLS[0];
+  }
+
+  function createSparkles(x, y, color, count) {
+    for (var i = 0; i < count; i++) {
+      particles.push({ x: x, y: y, vx: (Math.random()-0.5)*6, vy: (Math.random()-0.5)*6 - 2, life: 25 + Math.random()*15, color: color });
+    }
+  }
+
+  function updateTopUI() {
+    document.getElementById('menuCoins').textContent = '🪙 ' + coins;
+    document.getElementById('menuDiamonds').textContent = '💎 ' + diamonds;
+    document.getElementById('menuLevel').textContent = 'Lv ' + level;
+    document.getElementById('shopCoins').textContent = '🪙 ' + coins;
+    document.getElementById('shopDiamonds').textContent = '💎 ' + diamonds;
+    var isMega = (level % 50 === 0), isBonus = (level % 10 === 0) && !isMega;
+    document.getElementById('hudLevel').textContent = isMega ? '⭐ MEGA ' + level : (isBonus ? '🎁 BONUS ' + level : 'Lv ' + level);
+    document.getElementById('hudScore').textContent = score + '/' + target;
+    document.getElementById('hudCoins').textContent = '🪙 ' + coins;
+    document.getElementById('hudDiamonds').textContent = '💎 ' + diamonds;
+    document.getElementById('hudLives').textContent = '❤️'.repeat(Math.max(0, lives));
+  }
+
+  // === CONTROLS ===
+  function movePaddle(clientX) {
+    var b = getBasket();
+    paddle.w = 88 + (b.widthBonus || 0);
+    paddle.x = Math.max(0, Math.min(canvas.width - paddle.w, clientX - paddle.w / 2));
+  }
+  canvas.addEventListener('touchmove', function(e) { if (running && !paused) movePaddle(e.touches[0].clientX); }, { passive: true });
+  canvas.addEventListener('mousemove', function(e) { if (running && !paused) movePaddle(e.clientX); });
+
+  function startLevel() {
+    var b = getBasket();
+    paddle.w = 88 + (b.widthBonus || 0);
+    paddle.x = canvas.width / 2 - paddle.w / 2;
+    balls = []; particles = [];
+    score = 0; lives = 3; combo = 0; comboTimer = 0;
+    shieldActive = false; magnetActive = false; slowMoActive = false;
+    var isMega = (level % 50 === 0), isBonus = (level % 10 === 0) && !isMega;
+    target = isMega ? 25 : (isBonus ? 18 : 10 + Math.min(level, 40));
+    running = true; paused = false;
+    document.getElementById('startScreen').style.display = 'none';
+    document.getElementById('msgScreen').style.display = 'none';
+    document.getElementById('pauseScreen').style.display = 'none';
+    document.getElementById('hud').style.display = 'flex';
+    updateTopUI();
+    startMusic();
+  }
+
+  function spawnBall() {
+    var eqBall = getBall();
+    var isMega = (level % 50 === 0), isBonus = (level % 10 === 0) && !isMega;
+    var r = Math.random(), type = 'red', emoji = eqBall.emoji, color = eqBall.color;
+    var baseSpeed = 3.2 + Math.min(level * 0.08, 4.5);
+
+    if (isMega) {
+      if (r < 0.65) { type = 'gold'; emoji = '🟡'; color = '#facc15'; }
+      else if (r < 0.90) { type = 'diamond'; emoji = '💎'; color = '#38bdf8'; }
+      else { type = 'magnet'; emoji = '🧲'; color = '#f43f5e'; }
+    } else if (isBonus) {
+      if (r < 0.12) { type = 'bomb'; emoji = '💣'; color = '#111827'; }
+      else if (r < 0.60) { type = 'gold'; emoji = '🟡'; color = '#facc15'; }
+      else if (r < 0.80) { type = 'diamond'; emoji = '💎'; color = '#38bdf8'; }
+      else { type = 'shield'; emoji = '🛡️'; color = '#38bdf8'; }
+    } else {
+      if (r < 0.18) { type = 'bomb'; emoji = '💣'; color = '#111827'; }
+      else if (r < 0.25) { type = 'gold'; emoji = '🟡'; color = '#facc15'; }
+      else if (r < 0.30) { type = 'diamond'; emoji = '💎'; color = '#38bdf8'; }
+      else if (r < 0.33) { type = 'magnet'; emoji = '🧲'; color = '#f43f5e'; }
+      else if (r < 0.36) { type = 'shield'; emoji = '🛡️'; color = '#38bdf8'; }
+      else if (r < 0.39) { type = 'slowmo'; emoji = '❄️'; color = '#7dd3fc'; }
+    }
+
+    balls.push({
+      x: 20 + Math.random() * (canvas.width - 40),
+      y: -20, r: 15, speed: baseSpeed + Math.random() * 1.4,
+      type: type, emoji: emoji, color: color
+    });
+  }
+
+  function showMsg(title, text, btnText, cb) {
+    running = false;
+    document.getElementById('hud').style.display = 'none';
+    document.getElementById('msgTitle').textContent = title;
+    document.getElementById('msgText').textContent = text;
+    var btn = document.getElementById('msgBtn');
+    btn.textContent = btnText;
+    btn.onclick = cb;
+    document.getElementById('msgScreen').style.display = 'flex';
+  }
+
+  // === MAIN LOOP ===
+  function loop() {
+    requestAnimationFrame(loop);
+    ctx.save();
+    ctx.fillStyle = LEVEL_THEMES[Math.floor((level - 1) / 10) % LEVEL_THEMES.length];
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    if (shakeTimer > 0) {
+      ctx.translate((Math.random()-0.5)*10, (Math.random()-0.5)*10);
+      shakeTimer--;
+    }
+
+    if (running && !paused) {
+      if (magnetTimer > 0) { magnetTimer--; if (!magnetTimer) magnetActive = false; }
+      if (slowMoTimer > 0) { slowMoTimer--; if (!slowMoTimer) slowMoActive = false; }
+      if (comboTimer > 0) { comboTimer--; if (!comboTimer) combo = 0; }
+
+      spawnTimer++;
+      var spawnRate = (level % 50 === 0) ? 20 : Math.max(22, 48 - Math.floor(level / 5));
+      if (spawnTimer >= spawnRate) { spawnBall(); spawnTimer = 0; }
+
+      var py = canvas.height - 65;
+      for (var i = balls.length - 1; i >= 0; i--) {
+        var b = balls[i];
+        b.y += slowMoActive ? b.speed * 0.5 : b.speed;
+        if (magnetActive && b.type !== 'bomb') b.x += (paddle.x + paddle.w / 2 - b.x) * 0.08;
+
+        ctx.font = '26px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(b.emoji, b.x, b.y);
+
+        if (b.y + b.r >= py && b.y - b.r <= py + paddle.h + 8 && b.x >= paddle.x - 8 && b.x <= paddle.x + paddle.w + 8) {
+          if (b.type === 'bomb') {
+            if (shieldActive) { shieldActive = false; createSparkles(b.x, b.y, '#38bdf8', 16); playTone(500, 0.15, 0.08); }
+            else { lives--; combo = 0; shakeTimer = 14; createSparkles(b.x, b.y, '#ef4444', 18); playTone(120, 0.25, 0.12); }
+          } else {
+            score++; combo++; comboTimer = 180;
+            var bonus = Math.min(combo, 5);
+            if (b.type === 'red') coins += 1 + bonus;
+            else if (b.type === 'gold') coins += 5 + bonus;
+            else if (b.type === 'diamond') diamonds += 1;
+            else if (b.type === 'magnet') { magnetActive = true; magnetTimer = 300; }
+            else if (b.type === 'shield') { shieldActive = true; }
+            else if (b.type === 'slowmo') { slowMoActive = true; slowMoTimer = 300; }
+            createSparkles(b.x, b.y, b.color, 10);
+            playTone(440 + combo * 30, 0.09, 0.06);
+          }
+          balls.splice(i, 1);
+          updateTopUI();
+          continue;
+        }
+        if (b.y > canvas.height + 30) balls.splice(i, 1);
+      }
+
+      var bk = getBasket();
+      ctx.fillStyle = bk.color === 'rainbow' ? '#a855f7' : bk.color;
+      ctx.strokeStyle = bk.vip ? '#fde047' : '#ffffff';
+      ctx.lineWidth = bk.vip ? 3 : 2;
+      ctx.shadowColor = bk.color === 'rainbow' ? '#facc15' : bk.color;
+      ctx.shadowBlur = bk.vip ? 16 : 8;
+      ctx.fillRect(paddle.x, py, paddle.w, paddle.h + (bk.vip ? 6 : 2));
+      ctx.strokeRect(paddle.x, py, paddle.w, paddle.h + (bk.vip ? 6 : 2));
+      ctx.shadowBlur = 0;
+      ctx.font = (bk.vip ? '18px' : '15px') + ' Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText(bk.emoji || '🧺', paddle.x + paddle.w / 2, py + paddle.h / 2 + 2);
+
+      for (var p = particles.length - 1; p >= 0; p--) {
+        var pt = particles[p];
+        pt.x += pt.vx; pt.y += pt.vy; pt.life--;
+        ctx.globalAlpha = Math.max(0, pt.life / 40);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+        if (pt.life <= 0) particles.splice(p, 1);
+      }
+
+      ctx.font = 'bold 15px Arial'; ctx.textAlign = 'center';
+      if (combo >= 2) { ctx.fillStyle = '#fde047'; ctx.fillText('🔥 ' + combo + 'x COMBO!', canvas.width / 2, 72); }
+      if (shieldActive) { ctx.fillStyle = '#38bdf8'; ctx.fillText('🛡️ SHIELD ON', canvas.width / 2, 95); }
+      if (magnetActive) { ctx.fillStyle = '#f43f5e'; ctx.fillText('🧲 MAGNET (' + Math.ceil(magnetTimer/60) + 's)', canvas.width / 2, 118); }
+      if (slowMoActive) { ctx.fillStyle = '#7dd3fc'; ctx.fillText('❄️ SLOW-MO (' + Math.ceil(slowMoTimer/60) + 's)', canvas.width / 2, 140); }
+
+      if (lives <= 0) {
+        saveAll();
+        showMsg('💥 Game Over', 'Level ' + level + ' failed! Try again.', 'Retry Level', startLevel);
+      } else if (score >= target) {
+        var isMegaWin = (level % 50 === 0);
+        if (isMegaWin) { coins += 200; diamonds += 5; }
+        else { coins += 25; if (level % 10 === 0) diamonds += 2; }
+        var msg = isMegaWin ? 'MEGA BONUS CLEAR! +200 Coins & +5 Diamonds 🎉' : 'Level ' + level + ' complete! +25 Coins';
+        level = Math.min(1000, level + 1);
+        saveAll();
+        showMsg('🎉 Level Clear!', msg, 'Next Level ▶', startLevel);
+      }
+    }
+    ctx.restore();
+  }
+  loop();
+
+  // === SHOP RENDER ===
+  function renderShop() {
+    var list = document.getElementById('shopList');
+    list.innerHTML = '';
+    document.getElementById('tabCombos').className = 'tab' + (activeTab === 'combos' ? ' active' : '');
+    document.getElementById('tabCoins').className = 'tab' + (activeTab === 'coins' ? ' active' : '');
+    document.getElementById('tabDiamonds').className = 'tab' + (activeTab === 'diamonds' ? ' active' : '');
+    document.getElementById('tabBalls').className = 'tab' + (activeTab === 'balls' ? ' active' : '');
+
+    if (activeTab === 'combos') {
+      COMBOS.forEach(function(c) {
+        var div = document.createElement('div');
+        div.className = 'combo-card';
+        div.innerHTML = '<div class="combo-title">🎁 ' + c.title + ' — ₹' + c.price + ' (Demo)</div><div class="combo-desc">' + c.desc + '</div>';
+        var btn = document.createElement('button');
+        btn.className = 'btn btn-green'; btn.style.marginTop = '0'; btn.style.padding = '8px';
+        btn.textContent = 'Unlock Combo (Demo)';
+        btn.onclick = function() {
+          pendingCombo = c;
+          document.getElementById('payTitle').textContent = c.title;
+          document.getElementById('payPrice').textContent = '₹' + c.price + ' (Demo)';
+          document.getElementById('payScreen').style.display = 'flex';
+        };
+        div.appendChild(btn);
+        list.appendChild(div);
+      });
+      return;
+    }
+
+    if (activeTab === 'balls') {
+      BALLS.forEach(function(b) {
+        var owned = ownedBalls.indexOf(b.id) >= 0;
+        var eq = equippedBall === b.id;
+        var row = document.createElement('div');
+        row.className = 'shop-item' + (b.costType === 'diamond' ? ' vip' : '');
+        row.innerHTML = '<div class="shop-info"><span style="font-size:22px;">' + b.emoji + '</span><div><div style="font-size:13px;font-weight:bold;">' + b.name + '</div><div style="font-size:11px;color:#94a3b8;">' + (b.costType === 'diamond' ? 'VIP Ball' : 'Coin Ball') + '</div></div></div>';
+        var btn = document.createElement('button');
+        btn.className = 'buy-btn';
+        btn.textContent = eq ? 'Equipped' : (owned ? 'Use' : (b.costType === 'diamond' ? '💎 ' + b.cost : '🪙 ' + b.cost));
+        btn.style.background = eq ? '#22c55e' : (owned ? '#3b82f6' : (b.costType === 'diamond' ? '#06b6d4' : '#eab308'));
+        btn.style.color = (eq || owned) ? '#fff' : '#0f172a';
+        btn.onclick = function() {
+          if (owned) { equippedBall = b.id; }
+          else if (b.costType === 'coin' && coins >= b.cost) { coins -= b.cost; ownedBalls.push(b.id); equippedBall = b.id; }
+          else if (b.costType === 'diamond' && diamonds >= b.cost) { diamonds -= b.cost; ownedBalls.push(b.id); equippedBall = b.id; }
+          saveAll(); renderShop();
+        };
+        row.appendChild(btn);
+        list.appendChild(row);
+      });
+      return;
+    }
+
+    BASKETS.filter(function(b) { return activeTab === 'coins' ? b.costType === 'coin' : b.costType === 'diamond'; }).forEach(function(b) {
+      var owned = ownedBaskets.indexOf(b.id) >= 0;
+      var eq = equippedBasket === b.id;
+      var row = document.createElement('div');
+      row.className = 'shop-item' + (b.vip ? ' vip' : '');
+      var swColor = b.color === 'rainbow' ? 'linear-gradient(90deg,red,yellow,lime,cyan,violet)' : b.color;
+      row.innerHTML = '<div class="shop-info"><span class="swatch" style="background:' + swColor + '"></span><div><div style="font-size:13px;font-weight:bold;">' + b.name + '</div><div style="font-size:11px;color:#94a3b8;">Size +' + b.widthBonus + '</div></div></div>';
+      var btn = document.createElement('button');
+      btn.className = 'buy-btn';
+      btn.textContent = eq ? 'Equipped' : (owned ? 'Use' : (b.costType === 'diamond' ? '💎 ' + b.cost : '🪙 ' + b.cost));
+      btn.style.background = eq ? '#22c55e' : (owned ? '#3b82f6' : (b.costType === 'diamond' ? '#06b6d4' : '#eab308'));
+      btn.style.color = (eq || owned) ? '#fff' : '#0f172a';
+      btn.onclick = function() {
+        if (owned) { equippedBasket = b.id; }
+        else if (b.costType === 'coin' && coins >= b.cost) { coins -= b.cost; ownedBaskets.push(b.id); equippedBasket = b.id; }
+        else if (b.costType === 'diamond' && diamonds >= b.cost) { diamonds -= b.cost; ownedBaskets.push(b.id); equippedBasket = b.id; }
+        saveAll(); renderShop();
+      };
+      row.appendChild(btn);
+      list.appendChild(row);
+    });
+  }
+
+  // === BUTTON WIRING ===
+  document.getElementById('playBtn').onclick = startLevel;
+  document.getElementById('openShopBtn').onclick = function() { document.getElementById('shopScreen').style.display = 'flex'; renderShop(); };
+  document.getElementById('closeShopBtn').onclick = function() { document.getElementById('shopScreen').style.display = 'none'; };
+  document.getElementById('tabCombos').onclick = function() { activeTab = 'combos'; renderShop(); };
+  document.getElementById('tabCoins').onclick = function() { activeTab = 'coins'; renderShop(); };
+  document.getElementById('tabDiamonds').onclick = function() { activeTab = 'diamonds'; renderShop(); };
+  document.getElementById('tabBalls').onclick = function() { activeTab = 'balls'; renderShop(); };
+
+  document.getElementById('confirmPayBtn').onclick = function() {
+    if (pendingCombo) {
+      pendingCombo.items.forEach(function(id) { if (ownedBaskets.indexOf(id) < 0) ownedBaskets.push(id); });
+      equippedBasket = pendingCombo.items[0];
+      coins += pendingCombo.bonusCoins;
+      diamonds += pendingCombo.bonusDiamonds;
+      saveAll(); renderShop();
+      pendingCombo = null;
+    }
+    document.getElementById('payScreen').style.display = 'none';
+  };
+  document.getElementById('cancelPayBtn').onclick = function() { document.getElementById('payScreen').style.display = 'none'; };
+
+  document.getElementById('openSettingsBtn').onclick = function() { document.getElementById('settingsScreen').style.display = 'flex'; };
+  document.getElementById('closeSettingsBtn').onclick = function() { document.getElementById('settingsScreen').style.display = 'none'; };
+  document.getElementById('toggleSoundBtn').onclick = function() { soundOn = !soundOn; this.textContent = '🔊 Sound: ' + (soundOn ? 'ON' : 'OFF'); saveAll(); };
+  document.getElementById('toggleMusicBtn').onclick = function() { musicOn = !musicOn; this.textContent = '🎵 Music: ' + (musicOn ? 'ON' : 'OFF'); if (!musicOn) stopMusic(); else startMusic(); saveAll(); };
+
+  document.getElementById('pauseBtn').onclick = function() { paused = true; document.getElementById('pauseScreen').style.display = 'flex'; };
+  document.getElementById('resumeBtn').onclick = function() { paused = false; document.getElementById('pauseScreen').style.display = 'none'; };
+  document.getElementById('homeBtn').onclick = function() { running = false; paused = false; stopMusic(); document.getElementById('pauseScreen').style.display = 'none'; document.getElementById('hud').style.display = 'none'; document.getElementById('startScreen').style.display = 'flex'; };
+  document.getElementById('msgHomeBtn').onclick = function() { document.getElementById('msgScreen').style.display = 'none'; document.getElementById('startScreen').style.display = 'flex'; };
+
+  updateTopUI();
+})();
+</script>
+</body>
+</html>
